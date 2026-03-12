@@ -3,8 +3,11 @@ package com.example.banqueproject.dao;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 public class DBConnection {
 
@@ -24,14 +27,14 @@ public class DBConnection {
         System.out.println("dbName : " + dbName);
         System.out.println("user : " + user);
         System.out.println("password : " + password);
+
         String url = "jdbc:mysql://" + host + ":" + port + "/" + dbName
                 + "?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true";
 
-        config.setDriverClassName("com.mysql.cj.jdbc.Driver"); // ← add this
+        config.setDriverClassName("com.mysql.cj.jdbc.Driver");
         config.setJdbcUrl(url);
         config.setUsername(user);
         config.setPassword(password);
-
         config.setMaximumPoolSize(5);
         config.setMinimumIdle(2);
         config.setIdleTimeout(30000);
@@ -40,6 +43,39 @@ public class DBConnection {
 
         dataSource = new HikariDataSource(config);
         System.out.println("Connection pool initialized — " + url);
+
+        // ← Exécuter le script SQL automatiquement
+        initDatabase();
+    }
+
+    // ← Nouvelle méthode
+    private static void initDatabase() {
+        try (Connection conn = dataSource.getConnection();
+             Statement stmt = conn.createStatement()) {
+
+            InputStream is = DBConnection.class
+                    .getResourceAsStream("/init.sql");
+
+            if (is == null) {
+                System.out.println("⚠️ init.sql not found!");
+                return;
+            }
+
+            String sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+
+            // Exécuter chaque statement séparément
+            for (String statement : sql.split(";")) {
+                String trimmed = statement.trim();
+                if (!trimmed.isEmpty()) {
+                    stmt.execute(trimmed);
+                }
+            }
+
+            System.out.println("✅ Tables created successfully!");
+
+        } catch (Exception e) {
+            System.out.println("❌ Error creating tables: " + e.getMessage());
+        }
     }
 
     public static Connection getConnection() throws SQLException {
